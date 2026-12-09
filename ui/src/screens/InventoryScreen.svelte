@@ -8,6 +8,7 @@
   import type { Bridge, Inventory, InventoryEntry, Snapshot } from '../bridge/types'
   import Glyph from '../components/Glyph.svelte'
   import Hotkey from '../components/Hotkey.svelte'
+  import SubmenuItem from '../components/SubmenuItem.svelte'
   import ItemTile from '../components/ItemTile.svelte'
   import StatPill from '../components/StatPill.svelte'
   import TopBar, { type MainTab, nextTab } from '../components/TopBar.svelte'
@@ -188,25 +189,34 @@
     bind:this={canvas}
     style="transform: translate({offsetX}px, {offsetY}px) scale({scale}); width: {CANVAS_WIDTH}px; height: {CANVAS_HEIGHT}px;"
   >
-    <TopBar player={snapshot.player} active="Inventory" {ontab}>
+    <TopBar
+      player={snapshot.player}
+      levelUp={snapshot.levelUp}
+      active="Inventory"
+      {ontab}
+      statusLine={[
+        { text: `${items.length} items` },
+        {
+          text: `${Math.round(snapshot.player.carryWeight.current)} / ${Math.round(snapshot.player.carryWeight.max)} weight`,
+          tone: 'primary',
+        },
+      ]}
+    >
       {#snippet submenu()}
         <Hotkey key="A" />
-        <div class="categories">
-          {#each CATEGORIES as c}
-            <button
-              class="category"
-              class:active={c.id === category}
-              onclick={() => {
-                category = c.id
-                focusedId = null
-              }}
-            >
-              <Glyph path={c.glyph} color={c.id === category ? '#e4f3fa' : '#8fa9b8'} size={24} />
-              <span class="category-label">{c.label}</span>
-              <span class="category-count">{counts[c.id]}</span>
-            </button>
-          {/each}
-        </div>
+        {#each CATEGORIES as c}
+          <SubmenuItem
+            label={c.label}
+            count={counts[c.id]}
+            active={c.id === category}
+            onclick={() => {
+              category = c.id
+              focusedId = null
+            }}
+          >
+            {#snippet icon(colour)}<Glyph path={c.glyph} color={colour} size={22} />{/snippet}
+          </SubmenuItem>
+        {/each}
         <Hotkey key="D" />
       {/snippet}
     </TopBar>
@@ -260,7 +270,7 @@
           </div>
         {/if}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="preview" bind:this={previewBox} onmousedown={onDragStart}>
+        <div class="preview" class:flat={!live} bind:this={previewBox} onmousedown={onDragStart}>
           {#if live}
             <span class="shade shade-top"></span>
             <span class="shade shade-bottom"></span>
@@ -288,7 +298,7 @@
             {#if selected.enchantments.length}
               <p class="enchantments">{selected.enchantments.map((e) => e.name).join(' · ')}</p>
             {/if}
-            {#if selected.description}<p>{selected.description}</p>{/if}
+            {#if selected.description}<p class="read">{selected.description}</p>{/if}
           </div>
         {/if}
       </section>
@@ -296,15 +306,12 @@
 
     <!-- The design's "esc Close": the screen is closed with its own key (Tab by default), Esc stays the game's. -->
     <footer>
-      {#if selected && useLabel(selected)}<Hotkey key="enter" action={useLabel(selected) ?? ''} />{/if}
-      {#if drawing3D}
-        <Hotkey key="Z" />
-        <Hotkey key="C" action="Turn" />
-      {/if}
+      {#if selected && useLabel(selected)}<Hotkey key="Enter" action={useLabel(selected) ?? ''} />{/if}
       {#if selected}
         <Hotkey key="R" action="Drop" />
         <Hotkey key="F" action="Favourite" />
       {/if}
+      {#if drawing3D}<Hotkey key="Z C" action="Turn" />{/if}
       <Hotkey key={snapshot.toggleKey ?? 'F4'} action="Close" />
     </footer>
   </div>
@@ -366,50 +373,6 @@
     padding: 32px 40px;
   }
 
-  /* Top bar submenu: item categories. */
-  .categories {
-    display: flex;
-    align-items: center;
-    margin: 0 10px;
-    padding: 0 24px;
-  }
-  .category + .category {
-    margin-left: 24px;
-  }
-  .category {
-    display: flex;
-    align-items: center;
-    height: 34px;
-    border-bottom: 1px solid transparent;
-  }
-  .category > :global(* + *) {
-    margin-left: 10px;
-  }
-  .category-label {
-    font-family: var(--font-medium);
-    font-weight: 500;
-    font-size: 24px;
-    line-height: normal;
-    white-space: nowrap;
-    color: var(--muted);
-  }
-  .category-count {
-    font-family: var(--font-medium);
-    font-weight: 500;
-    font-size: 20px;
-    line-height: normal;
-    color: #698ca0;
-  }
-  /* Not in the design (it shows no selected category): as the selected outfit. */
-  .category.active {
-    border-bottom-color: var(--text);
-  }
-  .category.active .category-label {
-    color: var(--text);
-  }
-  .category:focus {
-    border-bottom-color: var(--negative);
-  }
 
   main {
     display: flex;
@@ -533,9 +496,17 @@
     min-width: 0;
     height: 100%;
     margin-left: 40px;
+    /* v3 panel. Its fill is on the parts above and below the preview, not
+       on the preview: in game that box is a hole the 3D item is drawn into,
+       cleared by the plugin to the same colour (see Thumbnails.cpp). */
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    overflow: hidden;
   }
   .heading {
     flex-shrink: 0;
+    padding: 28px 32px 24px;
+    background: rgba(10, 22, 32, 0.6);
   }
   .titles {
     width: 100%;
@@ -545,15 +516,17 @@
     font-weight: 700;
     font-size: 40px;
     line-height: normal;
-    color: var(--text);
+    color: var(--text-primary);
   }
   .item-type {
     margin-top: 2px;
     font-family: var(--font-condensed-medium);
     font-weight: 500;
-    font-size: 20px;
+    font-size: 19px;
     line-height: normal;
-    color: #b3b3b3;
+    letter-spacing: 0.95px;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
   .detail-stats {
     display: flex;
@@ -568,33 +541,36 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    height: 662px;
-    margin-top: 10px;
+    height: 560px;
     padding: 10px;
+  }
+  /* In a browser (no 3D hole): the panel's fill, with the design's glow. */
+  .preview.flat {
+    background: radial-gradient(circle at 50% 50%, rgba(28, 48, 66, 0.9) 0%, rgba(10, 22, 32, 0.6) 70%);
   }
   .preview img {
     display: block;
-    width: 642px;
-    height: 642px;
+    width: 540px;
+    height: 540px;
     object-fit: contain;
   }
   .description {
     flex: 1 1 0;
     min-height: 0;
-    margin-top: 10px;
-    padding: 20px;
+    padding: 24px 32px 28px;
     overflow: hidden;
+    background: rgba(10, 22, 32, 0.6);
     font-family: var(--font-medium);
     font-weight: 500;
     font-size: 20px;
     line-height: normal;
-    color: var(--text);
+    color: var(--text-primary);
   }
   .description p {
     white-space: pre-line;
   }
   .description p + p {
-    margin-top: 10px;
+    margin-top: 16px;
   }
   .enchantments {
     color: var(--accent);
@@ -626,6 +602,6 @@
     margin-top: 32px;
   }
   footer > :global(* + *) {
-    margin-left: 10px;
+    margin-left: 28px;
   }
 </style>

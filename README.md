@@ -5,8 +5,7 @@ in the middle, framed by an arch, with equipment, outfits, active effects, survi
 skills around it. The screen is a web page (Svelte) shown in game through [Prisma UI](https://www.prismaui.dev),
 fed by a small SKSE plugin.
 
-**Status: working prototype.** The Quests, Character and Inventory tabs work in game; the other tabs in the top
-bar (Map, Magic, Skills) are placeholders.
+**Status: working prototype.** All six tabs work in game: Map, Quests, Character, Inventory, Magic and Skills.
 
 ![The Character screen in game](docs/img/character-screen.jpg)
 
@@ -19,6 +18,9 @@ bar (Map, Magic, Skills) are placeholders.
 - Four outfits per save game. Switching stores what is worn and puts on the other set.
 - Active effects with time left; condition (sleep, hunger, warmth) with Survival Mode on; health, magicka,
   stamina; defense and damage; skills grouped as Mage / Warrior / Thief.
+- The game's own world map on the Map tab, with tracked quests, your marker and the selected place beside it.
+- Level up from the Skills tab: when the XP covers the next level, choose Health, Magicka or Stamina there
+  (AE, 1.6 and later; on 1.5.97 use the game's own skills menu).
 
 ## Try it in game
 
@@ -42,7 +44,7 @@ code); whatever the game did with that key during play moves to F4.
 |---|---|
 | Tab | Open and close the screen (Esc is left to the game) |
 | F4 | The game's own Tab menu |
-| Q / E | Switch tabs (Quests, Character, Inventory) |
+| Q / E | Switch tabs (Map, Quests, Character, Inventory, Magic, Skills) |
 | W / S, arrow keys, mouse | Move the selection (on Character, W / S go round the twelve tiles) |
 | R | Drop the selected item (a tile, a grid item, or the highlighted row of an item list) |
 | F | Mark or unmark the selected item as a favourite |
@@ -64,7 +66,33 @@ Quests tab:
 | A / D | Previous / next category (Active, Main, Factions, Daedric, Side, Misc, Completed) |
 | W / S, arrow keys | Move through the quests |
 | T | Track or untrack the selected quest on the compass |
-| M | Close the screen and open the game's map |
+| M | Go to the Map tab |
+
+Magic tab:
+
+| Key | Does |
+|---|---|
+| A / D | Previous / next school, then Powers and Shouts |
+| Arrow keys, mouse | Move through the spells |
+| Space, left click | Equip the spell in the left hand |
+| Enter, right click | Equip it in the right hand (powers and shouts: the voice) |
+| F | Mark or unmark it as a favourite |
+
+Skills tab:
+
+| Key | Does |
+|---|---|
+| A / D, ‹ ›, the ribbon | Previous / next skill |
+| Arrow keys, mouse | Move between the perks |
+| Enter, click | Take the selected perk (needs a perk point and its requirements) |
+
+A waiting level-up shows as a gold "Level up" in the top bar and opens over the Skills tab: A / D or the arrow
+keys choose Health, Magicka or Stamina, Enter raises it (+10, Stamina also +5 carry weight, and a perk point),
+Q / E leave it for later.
+
+Map tab: the map is the game's own, and takes the mouse and its own keys (scroll to zoom, click to fast
+travel, its marker and local map keys, shown in the footer). Q / E and Tab still work. The place under the
+cursor shows in the panel on the right.
 
 Inventory tab:
 
@@ -85,8 +113,9 @@ Prisma UI: `protontricks 489830 vcrun2022`.
   (or brings the camera closer), but under a low roof edge the game's camera can still end up right at the
   character. Step out from under it before opening the screen.
 - **No gamepad support yet.** Keyboard and mouse only.
-- **Map, Magic and Skills do nothing yet.** Quests, Character and Inventory work.
-- **Show on map** opens the game's map on the player, not on the quest's target yet.
+- **The map opens on the player**, also from a quest's Show on map, not on the quest's target yet.
+- **The map's markers and labels draw over the Map tab's panels** where they meet.
+- **Clicking the tab names does nothing on the Map tab**: the game's map has the mouse there. Use Q / E.
 - **Books cannot be read from the Inventory tab** yet; use the game's own inventory.
 - **Rarity is ours, not the game's.** Items with one enchantment are rare (blue frame), two are epic (purple);
   unique items and Daedric artifacts are legendary (gold).
@@ -151,7 +180,7 @@ Where to find things:
 | 3 – Data from the game | done |
 | 4 – Character screen | done for keyboard and mouse; gamepad parked |
 | 5 – Outfits | done |
-| 6 – Other tabs, release | not started |
+| 6 – Other tabs, release | Map, Quests, Inventory, Magic and Skills tabs done; level-up done |
 
 Full plan: [docs/plan.md](docs/plan.md). How the pieces work: [docs/technical.md](docs/technical.md).
 

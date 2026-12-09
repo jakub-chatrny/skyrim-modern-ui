@@ -6,6 +6,7 @@
 #include <unordered_set>
 
 #include "Equipment.h"
+#include "LevelUp.h"
 #include "Outfits.h"
 #include "Thumbnails.h"
 
@@ -535,6 +536,7 @@ json Snapshot::Build()
 	if (auto survival = Survival(); !survival.is_null()) {
 		snapshot["survival"] = std::move(survival);
 	}
+	snapshot["levelUp"] = LevelUp::Build();
 	return snapshot;
 }
 
@@ -786,6 +788,11 @@ namespace
 		}
 		return facts;
 	}
+}
+
+std::string Snapshot::FillEffectText(std::string_view a_template, float a_magnitude, float a_duration)
+{
+	return FillDescription(a_template, a_magnitude, a_duration);
 }
 
 json Snapshot::BuildInventory()

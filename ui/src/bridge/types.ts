@@ -127,6 +127,59 @@ export interface Snapshot {
   dropping?: string[]
   /** The key that opens and closes the screen ("toggleKey" in the settings); older plugins: F4. */
   toggleKey?: string
+  /** Older plugins do not send it. */
+  levelUp?: LevelUpInfo
+}
+
+/** A level-up the player can take (plugin/src/LevelUp.cpp). */
+export interface LevelUpInfo {
+  /** The XP covers the next level. */
+  pending: boolean
+  /** False on SE 1.5.97: level up in the game's skills menu instead. */
+  supported: boolean
+  nextLevel: number
+  /** Added to the chosen attribute (iAVDhmsLevelUp, 10). */
+  gain: number
+  /** Added to carry weight when Stamina is chosen (fLevelUpCarryWeightMod, 5). */
+  carryGain: number
+  health: number
+  magicka: number
+  stamina: number
+}
+
+export type Attribute = 'health' | 'magicka' | 'stamina'
+
+/** Distance and compass direction from the player, when in the same world. */
+export interface Bearing {
+  metres?: number
+  direction?: string
+}
+
+/** The Map tab's panels (plugin/src/Map.cpp). The map itself is the game's own. */
+export interface MapInfo {
+  /** opening: asked the game for its map; unavailable: the game would not open it here. */
+  state: 'opening' | 'open' | 'unavailable'
+  place?: string
+  hold?: string
+  date?: string
+  time?: string
+  /** The custom marker the player placed. */
+  marker?: Bearing & { near?: string }
+  counts?: { discovered: number; cleared: number; fastTravel: number }
+  /** The game's map keys, as names ("T", "Right click"); missing when unbound. */
+  keys?: { placeMarker?: string; playerPosition?: string; localMap?: string; click?: string }
+}
+
+/** The marker the game's map has selected (under the cursor). */
+export interface MapSelection extends Bearing {
+  id: string
+  name: string
+  type?: string
+  hold?: string
+  place?: string
+  discovered?: boolean
+  cleared?: boolean
+  fastTravel?: boolean
 }
 
 /** Inventory tab categories, in the order of the design's submenu. */
@@ -210,6 +263,96 @@ export interface QuestLog {
   quests: Quest[]
 }
 
+export type School = 'alteration' | 'conjuration' | 'destruction' | 'illusion' | 'restoration'
+
+export interface Spell {
+  id: string
+  name: string
+  school: School
+  /** 0 Novice .. 4 Master, from the main effect's minimum skill. */
+  tier: number
+  /** The row within the school: fire, frost, shock, healing, wards, ... (see lib/magic.ts). */
+  line: string
+  /** Place within its tier: aimed spells first, runes and walls last. */
+  order: number
+  known: boolean
+  /** Magicka cost for this character. */
+  cost: number
+  minimumSkill: number
+  /** Price of the tome that teaches it; null when none does. */
+  tome: number | null
+  /** "Fire and Forget", "Concentration". */
+  cast: string
+  hand: 'left' | 'right' | 'both' | null
+  twoHanded: boolean
+  favorite: boolean
+  description: string
+}
+
+export interface Power {
+  id: string
+  name: string
+  lesser: boolean
+  equipped: boolean
+  favorite: boolean
+  description: string
+}
+
+export interface Shout {
+  id: string
+  name: string
+  equipped: boolean
+  favorite: boolean
+  words: { word: string; translation: string; known: boolean; unlocked: boolean; cooldown: number }[]
+  description: string
+}
+
+/** The plugin's answer to `listMagic`. */
+export interface Spellbook {
+  skills: Record<School, number>
+  spells: Spell[]
+  powers: Power[]
+  shouts: Shout[]
+}
+
+export interface Perk {
+  /** Form id of its first rank. */
+  id: string
+  name: string
+  /** Grid position from the game's perk tree; y grows upwards. */
+  x: number
+  y: number
+  ranks: number
+  /** Ranks taken. */
+  rank: number
+  /** Skill level the next rank needs (or the last rank, once all are taken). */
+  requires: number
+  /** Can be taken now: a perk point left, the perk before it taken, its conditions met. */
+  available: boolean
+  root: boolean
+  description: string
+  /** Perks that follow it. */
+  links: string[]
+}
+
+export interface SkillTree {
+  id: string
+  name: string
+  tree: 'warrior' | 'mage' | 'thief'
+  level: number
+  /** Towards the next level, 0..1. */
+  progress?: number
+  ranksTaken: number
+  ranksTotal: number
+  perks: Perk[]
+}
+
+/** The plugin's answer to `listSkills`. */
+export interface SkillTrees {
+  perkPoints: number
+  skills: SkillTree[]
+}
+
 export type Command =
   | { type: 'ready' }
   | { type: 'close' }
@@ -241,6 +384,18 @@ export type Command =
   | { type: 'trackQuest'; questId: string }
   /** Close the screen and open the game's map. */
   | { type: 'showMap' }
+  /** The tab the page shows; on Map the plugin opens the game's map under the page. */
+  | { type: 'tab'; tab: string }
+  | { type: 'listMap' }
+  /** Take the waiting level-up, raising this attribute. */
+  | { type: 'levelUp'; attribute: Attribute }
+  | { type: 'listMagic' }
+  /** A spell into a hand; a power or shout into the voice slot. */
+  | { type: 'equipMagic'; formId: string; where: 'left' | 'right' | 'voice' }
+  | { type: 'favoriteMagic'; formId: string }
+  | { type: 'listSkills' }
+  /** Take the next rank of a perk (formId: its first rank). */
+  | { type: 'unlockPerk'; formId: string }
 
 export interface Bridge {
   /** True when no game is attached and data comes from the fixture. */

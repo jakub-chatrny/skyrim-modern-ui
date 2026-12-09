@@ -13,4 +13,7 @@ namespace Snapshot
 
 	// Everything the player carries, for the Inventory tab, as `Inventory` in the schema.
 	nlohmann::json BuildInventory();
+
+	// An effect's text with <mag>, <dur>, <50> and <Global=...> filled in.
+	std::string FillEffectText(std::string_view a_template, float a_magnitude, float a_duration);
 }

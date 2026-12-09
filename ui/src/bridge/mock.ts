@@ -2,7 +2,8 @@
 // It answers the same commands the plugin does, from the fixture plus a few
 // invented inventory items, so the whole screen can be developed without Skyrim.
 import type { BridgeHandlers } from './index'
-import type { Command, InventoryEntry, InventoryItem, Quest, SlotId, SlotItem, Snapshot } from './types'
+import { mockSkillTrees, mockSpellbook } from './mockMagic'
+import type { Command, InventoryEntry, InventoryItem, MapInfo, MapSelection, Quest, SlotId, SlotItem, Snapshot } from './types'
 
 // structuredClone is not guaranteed in Ultralight's WebKit; keep one way of copying.
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
@@ -158,8 +159,45 @@ const QUESTS: Quest[] = [
     objectives: [{ text: 'Escape Helgen', state: 'completed' }], journal: ['I escaped from Helgen with Ralof.'] },
 ]
 
-export function createMockGame(fixture: Snapshot, { onSnapshot, onItems, onInventory, onQuests }: BridgeHandlers) {
+// The Map tab's panels, after the Map / v3 design.
+const MAP: MapInfo = {
+  state: 'open',
+  place: 'Riverwood',
+  hold: 'Whiterun Hold',
+  date: '17th of Last Seed',
+  time: '2:40 PM',
+  marker: { metres: 5200, direction: 'North', near: 'North of Riverwood' },
+  counts: { discovered: 142, cleared: 37, fastTravel: 58 },
+  keys: { click: 'Left click', placeMarker: 'Right click', playerPosition: 'F', localMap: 'L' },
+}
+const SELECTED: MapSelection = {
+  id: '0x00016DE1',
+  name: 'Bleak Falls Barrow',
+  type: 'Nordic ruin',
+  hold: 'Falkreath Hold',
+  place: 'Bleak Falls Barrow',
+  discovered: true,
+  cleared: false,
+  fastTravel: true,
+  metres: 3100,
+  direction: 'South-west',
+}
+
+export function createMockGame(fixture: Snapshot, { onSnapshot, onItems, onInventory, onQuests, onMagic, onSkills, onMap, onMapSelected }: BridgeHandlers) {
+  const book = mockSpellbook()
+  const trees = mockSkillTrees()
   const state = clone(fixture)
+  // A level-up waiting, so the browser shows it (index.html#levelup opens Skills on it).
+  state.levelUp ??= {
+    pending: true,
+    supported: true,
+    nextLevel: state.player.level + 1,
+    gain: 10,
+    carryGain: 5,
+    health: Math.round(state.vitals.health.max),
+    magicka: Math.round(state.vitals.magicka.max),
+    stamina: Math.round(state.vitals.stamina.max),
+  }
 
   const favourites = new Set<string>()
 
@@ -280,6 +318,40 @@ export function createMockGame(fixture: Snapshot, { onSnapshot, onItems, onInven
           push()
           break
         }
+        case 'listMagic':
+          setTimeout(() => onMagic(clone(book)), 30)
+          break
+        case 'equipMagic': {
+          const spell = book.spells.find((s) => s.id === command.formId)
+          if (spell && spell.known && command.where !== 'voice') {
+            for (const other of book.spells) {
+              if (other.hand === command.where) other.hand = null
+            }
+            spell.hand = spell.hand && spell.hand !== command.where ? 'both' : command.where
+          }
+          for (const item of [...book.powers, ...book.shouts]) item.equipped = item.id === command.formId
+          push()
+          break
+        }
+        case 'favoriteMagic': {
+          const item = [...book.spells, ...book.powers, ...book.shouts].find((s) => s.id === command.formId)
+          if (item) item.favorite = !item.favorite
+          push()
+          break
+        }
+        case 'listSkills':
+          setTimeout(() => onSkills(clone(trees)), 30)
+          break
+        case 'unlockPerk': {
+          const perk = trees.skills.flatMap((s) => s.perks).find((p) => p.id === command.formId)
+          if (perk && perk.available && trees.perkPoints > 0) {
+            perk.rank++
+            trees.perkPoints--
+            perk.available = perk.rank < perk.ranks && trees.perkPoints > 0
+          }
+          push()
+          break
+        }
         case 'listQuests':
           setTimeout(() => onQuests({ quests: clone(QUESTS) }), 30)
           break
@@ -305,6 +377,30 @@ export function createMockGame(fixture: Snapshot, { onSnapshot, onItems, onInven
           }
           push()
           pushInventory()
+          break
+        }
+        case 'tab':
+        case 'listMap':
+          if (command.type === 'listMap' || command.tab === 'Map') {
+            setTimeout(() => onMap(clone(MAP)), 30)
+            setTimeout(() => onMapSelected(clone(SELECTED)), 60)
+          }
+          break
+        case 'levelUp': {
+          const level = state.levelUp
+          if (level?.pending) {
+            level[command.attribute] += level.gain
+            const vital = state.vitals[command.attribute]
+            vital.max += level.gain
+            vital.current += level.gain
+            if (command.attribute === 'stamina') state.player.carryWeight.max += level.carryGain
+            state.player.level = level.nextLevel
+            level.nextLevel++
+            state.player.xpProgress = 0.12
+            level.pending = false
+            trees.perkPoints++
+          }
+          setTimeout(push, 30)
           break
         }
         case 'close':

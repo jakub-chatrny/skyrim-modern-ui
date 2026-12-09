@@ -38,6 +38,23 @@
   --stamina: #7fd6c2;
   --health: #e2636e;
 
+  /* Screens v3 (Figma "Skyrim UI" variables): one hairline panel style for
+     every detail area, Futura for interface text, Alegreya for names and
+     reading text. */
+  --bg-deep: #070b10;
+  --bg-panel: #0a1620;
+  --bg-glow: #1c3042;
+  --border-subtle: #1e3444;
+  --border-default: #2f4e62;
+  --text-primary: #e4f3fa;
+  --text-secondary: #c9dce6;
+  --text-muted: #a9c3d1;
+  --text-dim: #8fa9b8;
+  --text-faint: #5e7b8e;
+  --gold: #f2c66a;
+  --legendary: #f2b65a;
+  --font-read: 'Alegreya', serif;
+
   font-family: var(--font-display);
   color: var(--text);
 }
@@ -73,4 +90,20 @@ button {
 
 button:focus {
   outline: none;
+}
+
+/* Screens v3: the quiet panel behind detail areas (quest, item, spell). */
+.panel {
+  background: rgba(10, 22, 32, 0.6);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+/* Screens v3: journal entries and descriptions. */
+.read {
+  font-family: var(--font-read);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.4;
+  color: var(--text-secondary);
 }

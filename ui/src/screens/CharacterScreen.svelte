@@ -17,6 +17,7 @@
   import type { Bridge, InventoryItem, ItemList, SlotId, Snapshot } from '../bridge/types'
   import EquipmentSlot from '../components/EquipmentSlot.svelte'
   import Hotkey from '../components/Hotkey.svelte'
+  import SubmenuItem from '../components/SubmenuItem.svelte'
   import ItemPicker from '../components/ItemPicker.svelte'
   import LeftPanel from '../components/LeftPanel.svelte'
   import RightPanel from '../components/RightPanel.svelte'
@@ -281,16 +282,21 @@
     onfocusin={onFocusIn}
     style="transform: translate({offsetX}px, {offsetY}px) scale({scale}); width: {CANVAS_WIDTH}px; height: {CANVAS_HEIGHT}px;"
   >
-    <TopBar player={snapshot.player} active="Character" {ontab}>
+    <TopBar
+      player={snapshot.player}
+      levelUp={snapshot.levelUp}
+      active="Character"
+      {ontab}
+      statusLine={[
+        { text: `Outfit ${snapshot.outfits.active + 1}` },
+        { text: `Armor ${Math.round(snapshot.resistances.armor)}`, tone: 'primary' },
+      ]}
+    >
       {#snippet submenu()}
         <Hotkey key="A" />
-        <div class="outfits">
-          {#each snapshot.outfits.defined as _, index}
-            <button class="outfit" class:active={index === snapshot.outfits.active} onclick={() => onOutfit(index)}>
-              Outfit {index + 1}
-            </button>
-          {/each}
-        </div>
+        {#each snapshot.outfits.defined as _, index}
+          <SubmenuItem label="Outfit {index + 1}" active={index === snapshot.outfits.active} onclick={() => onOutfit(index)} />
+        {/each}
         <Hotkey key="D" />
         {#if snapshot.outfits.missing > 0}
           <p class="missing">
@@ -359,9 +365,7 @@
           {#if focusedItem?.enchantment}<p class="details-enchantment">{focusedItem.enchantment}</p>{/if}
         {/if}
       </div>
-      <Hotkey key="Z" />
-      <Hotkey key="C" action="Turn" />
-      <Hotkey key="enter" action="Equip" />
+      <Hotkey key="Enter" action="Equip" />
       {#if focusedItem}
         <Hotkey key="X" action="Unequip" />
         {#if focusedItem.type !== 'spell'}
@@ -369,6 +373,7 @@
           <Hotkey key="F" action="Favourite" />
         {/if}
       {/if}
+      <Hotkey key="Z C" action="Turn" />
       <Hotkey key={snapshot.toggleKey ?? 'F4'} action="Close" />
     </footer>
 
@@ -392,39 +397,6 @@
 </div>
 
 <style>
-  /* Outfits: the Character screen's submenu in the top bar. */
-  .outfits {
-    display: flex;
-    align-items: center;
-    margin: 0 10px;
-    padding: 0 24px;
-  }
-  .outfit + .outfit {
-    margin-left: 47px;
-  }
-  .outfit {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 34px;
-    font-family: var(--font-medium);
-    font-weight: 500;
-    font-size: 24px;
-    line-height: normal;
-    text-transform: uppercase;
-    white-space: nowrap;
-    color: var(--muted);
-    border-bottom: 1px solid transparent;
-  }
-  .outfit.active {
-    height: auto;
-    font-size: 28px;
-    color: var(--text);
-    border-bottom-color: var(--text);
-  }
-  .outfit:focus {
-    border-bottom-color: var(--negative);
-  }
   /* Not in the design: shown when an outfit wanted something that is gone. */
   .missing {
     position: absolute;
@@ -544,7 +516,7 @@
     margin-top: 45px;
   }
   footer > :global(* + *) {
-    margin-left: 10px;
+    margin-left: 28px;
   }
   .details {
     flex: 1 1 0;

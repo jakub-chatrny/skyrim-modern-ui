@@ -1,12 +1,16 @@
 import fixture from '../../../shared/fixtures/character.json'
 import { createMockGame } from './mock'
-import type { Bridge, Command, Inventory, ItemList, QuestLog, Snapshot } from './types'
+import type { Bridge, Command, Inventory, ItemList, MapInfo, MapSelection, QuestLog, SkillTrees, Snapshot, Spellbook } from './types'
 
 // Contract with the SKSE plugin (plugin/src/CharacterMenu.cpp):
 //   plugin -> UI : window.smuiReceive(json)   Snapshot as a JSON string
 //   plugin -> UI : window.smuiItems(json)     ItemList, the answer to `listItems`
 //   plugin -> UI : window.smuiInventory(json) Inventory, the answer to `listInventory`
 //   plugin -> UI : window.smuiQuests(json)    QuestLog, the answer to `listQuests`
+//   plugin -> UI : window.smuiMagic(json)     Spellbook, the answer to `listMagic`
+//   plugin -> UI : window.smuiSkills(json)    SkillTrees, the answer to `listSkills`
+//   plugin -> UI : window.smuiMap(json)       MapInfo, on the Map tab and as the answer to `listMap`
+//   plugin -> UI : window.smuiMapSelected(json) MapSelection or null, as the game's map selects markers
 //   UI -> plugin : window.smuiCommand(json)   Command as a JSON string
 // Prisma UI injects smuiCommand (RegisterJSListener); outside the game it is
 // missing and a small mock game answers from the fixture instead.
@@ -16,6 +20,10 @@ declare global {
     smuiItems?: (json: string) => void
     smuiInventory?: (json: string) => void
     smuiQuests?: (json: string) => void
+    smuiMagic?: (json: string) => void
+    smuiSkills?: (json: string) => void
+    smuiMap?: (json: string) => void
+    smuiMapSelected?: (json: string) => void
     smuiCommand?: (json: string) => void
   }
 }
@@ -30,10 +38,14 @@ export interface BridgeHandlers {
   onItems: (list: ItemList) => void
   onInventory: (inventory: Inventory) => void
   onQuests: (log: QuestLog) => void
+  onMagic: (book: Spellbook) => void
+  onSkills: (trees: SkillTrees) => void
+  onMap: (map: MapInfo) => void
+  onMapSelected: (selection: MapSelection | null) => void
 }
 
 export function connect(handlers: BridgeHandlers): Bridge {
-  const { onSnapshot, onItems, onInventory, onQuests } = handlers
+  const { onSnapshot, onItems, onInventory, onQuests, onMagic, onSkills, onMap, onMapSelected } = handlers
   let received = false
   const mockGame = createMockGame(fixture as Snapshot, handlers)
 
@@ -72,6 +84,11 @@ export function connect(handlers: BridgeHandlers): Bridge {
     console.log(`[bridge] quests: ${log.quests.length}`)
     onQuests(log)
   }
+
+  window.smuiMagic = (json) => onMagic(JSON.parse(json) as Spellbook)
+  window.smuiSkills = (json) => onSkills(JSON.parse(json) as SkillTrees)
+  window.smuiMap = (json) => onMap(JSON.parse(json) as MapInfo)
+  window.smuiMapSelected = (json) => onMapSelected(JSON.parse(json) as MapSelection | null)
 
   bridge.send({ type: 'ready' })
 

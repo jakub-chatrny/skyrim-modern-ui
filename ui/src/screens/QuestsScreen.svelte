@@ -9,6 +9,7 @@
   import type { Bridge, Quest, QuestLog, Snapshot } from '../bridge/types'
   import Glyph from '../components/Glyph.svelte'
   import Hotkey from '../components/Hotkey.svelte'
+  import SubmenuItem from '../components/SubmenuItem.svelte'
   import TopBar, { type MainTab, nextTab } from '../components/TopBar.svelte'
   import { attachNavigation } from '../lib/navigation'
   import {
@@ -79,8 +80,9 @@
     return true
   }
 
+  // The Map tab: the game's own map, under the page.
   function showMap(): boolean {
-    bridge.send({ type: 'showMap' })
+    ontab('Map')
     return true
   }
 
@@ -123,33 +125,32 @@
     bind:this={canvas}
     style="transform: translate({offsetX}px, {offsetY}px) scale({scale}); width: {CANVAS_WIDTH}px; height: {CANVAS_HEIGHT}px;"
   >
-    <TopBar player={snapshot.player} active="Quests" {ontab}>
+    <TopBar
+      player={snapshot.player}
+      levelUp={snapshot.levelUp}
+      active="Quests"
+      {ontab}
+      statusLine={[
+        { text: `${trackedCount} tracked`, tone: 'accent' },
+        { text: `${activeCount} active`, tone: 'primary' },
+      ]}
+    >
       {#snippet submenu()}
         <Hotkey key="A" />
-        <div class="categories">
-          {#each CATEGORIES as c}
-            <button
-              class="category"
-              class:active={c.id === category}
-              onclick={() => {
-                category = c.id
-                selectedId = null
-              }}
-            >
-              <Glyph path={c.icon} grid={18} size={18} color={c.id === category ? '#e4f3fa' : '#8fa9b8'} />
-              <span class="category-label">{c.label}</span>
-              <span class="category-count">{counts[c.id]}</span>
-            </button>
-          {/each}
-        </div>
+        {#each CATEGORIES as c}
+          <SubmenuItem
+            label={c.label}
+            count={counts[c.id]}
+            active={c.id === category}
+            onclick={() => {
+              category = c.id
+              selectedId = null
+            }}
+          >
+            {#snippet icon(colour)}<Glyph path={c.icon} grid={18} size={20} color={colour} />{/snippet}
+          </SubmenuItem>
+        {/each}
         <Hotkey key="D" />
-      {/snippet}
-      {#snippet status()}
-        <p class="counts">
-          <img alt="" src={trackedIcon} width="24" height="24" />
-          <span class="tracked-count">{trackedCount} tracked</span>
-          <span class="active-count">· {activeCount} active</span>
-        </p>
       {/snippet}
     </TopBar>
 
@@ -277,7 +278,7 @@
     <footer>
       {#if selected && selected.id !== 'misc' && !selected.completed}
         <Hotkey key="T" action={selected.tracked ? 'Untrack' : 'Track'} />
-        <Hotkey key="M" action="Map" />
+        <Hotkey key="M" action="Show on map" />
       {/if}
       <Hotkey key={snapshot.toggleKey ?? 'F4'} action="Close" />
     </footer>
@@ -307,70 +308,6 @@
     margin: 0;
   }
 
-  /* Top bar: categories and the tracked / active count. */
-  .categories {
-    display: flex;
-    align-items: center;
-    margin: 0 10px;
-    padding: 0 24px;
-  }
-  .category + .category {
-    margin-left: 24px;
-  }
-  .category {
-    display: flex;
-    align-items: center;
-    height: 34px;
-    border-bottom: 1px solid transparent;
-  }
-  .category > :global(* + *) {
-    margin-left: 10px;
-  }
-  .category-label {
-    font-family: var(--font-medium);
-    font-weight: 500;
-    font-size: 24px;
-    line-height: normal;
-    white-space: nowrap;
-    color: var(--muted);
-  }
-  .category-count {
-    font-family: var(--font-medium);
-    font-weight: 500;
-    font-size: 20px;
-    line-height: normal;
-    color: #698ca0;
-  }
-  /* Not in the design (no category is shown selected): as the selected outfit. */
-  .category.active {
-    border-bottom-color: var(--text);
-  }
-  .category.active .category-label {
-    color: var(--text);
-  }
-  .category:focus {
-    border-bottom-color: var(--negative);
-  }
-  .counts {
-    display: flex;
-    align-items: center;
-    font-family: var(--font-medium);
-    font-weight: 500;
-    font-size: 24px;
-    line-height: 1.25;
-    white-space: nowrap;
-  }
-  .counts img {
-    display: block;
-    margin-right: 8px;
-  }
-  .tracked-count {
-    color: var(--accent);
-  }
-  .active-count {
-    margin-left: 8px;
-    color: #a9c3d1;
-  }
 
   main {
     display: flex;
@@ -489,9 +426,13 @@
     flex-direction: column;
     flex: 1 1 0;
     min-width: 0;
-    max-height: 100%;
+    align-self: stretch;
     margin-left: 48px;
     overflow: hidden;
+    /* v3: the detail sits on the quiet panel (global .panel in app.css). */
+    background: rgba(10, 22, 32, 0.6);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
   }
   header {
     display: flex;
@@ -639,10 +580,10 @@
   }
   .current {
     width: 100%;
-    font-family: var(--font-medium);
-    font-weight: 500;
+    font-family: var(--font-read);
+    font-weight: 400;
     font-size: 24px;
-    line-height: 1.25;
+    line-height: 1.4;
     color: var(--ink);
   }
   .divider {
@@ -654,10 +595,10 @@
     width: 100%;
     padding-left: 12px;
     border-left: 2px solid #2f4e62;
-    font-family: var(--font-medium);
-    font-weight: 500;
+    font-family: var(--font-read);
+    font-weight: 400;
     font-size: 24px;
-    line-height: 1.25;
+    line-height: 1.4;
     color: var(--muted);
   }
   .entry.none {
@@ -803,6 +744,6 @@
     margin-top: 32px;
   }
   footer > :global(* + *) {
-    margin-left: 10px;
+    margin-left: 28px;
   }
 </style>

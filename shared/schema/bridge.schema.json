@@ -304,6 +304,49 @@
         "toggleKey": {
           "type": "string",
           "description": "The key that opens and closes the screen, as named in the settings (\"Tab\", \"F4\", ...)."
+        },
+        "levelUp": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A level-up the player can take (plugin/src/LevelUp.cpp). Older plugins do not send it.",
+          "required": [
+            "pending",
+            "supported",
+            "nextLevel",
+            "gain",
+            "carryGain",
+            "health",
+            "magicka",
+            "stamina"
+          ],
+          "properties": {
+            "pending": {
+              "type": "boolean",
+              "description": "The XP covers the next level."
+            },
+            "supported": {
+              "type": "boolean",
+              "description": "False on SE 1.5.97: level up in the game's skills menu instead."
+            },
+            "nextLevel": {
+              "type": "integer"
+            },
+            "gain": {
+              "type": "integer"
+            },
+            "carryGain": {
+              "type": "number"
+            },
+            "health": {
+              "type": "integer"
+            },
+            "magicka": {
+              "type": "integer"
+            },
+            "stamina": {
+              "type": "integer"
+            }
+          }
         }
       }
     },
@@ -674,6 +717,142 @@
             "type": {
               "const": "showMap",
               "description": "Close the screen and open the game's map."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "listMagic",
+              "description": "Answered with window.smuiMagic(Spellbook)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "formId",
+            "where"
+          ],
+          "properties": {
+            "type": {
+              "const": "equipMagic",
+              "description": "A spell into a hand; a power or shout into the voice slot."
+            },
+            "formId": {
+              "type": "string"
+            },
+            "where": {
+              "enum": [
+                "left",
+                "right",
+                "voice"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "formId"
+          ],
+          "properties": {
+            "type": {
+              "const": "favoriteMagic",
+              "description": "Toggle the game's magic favourite mark."
+            },
+            "formId": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "listSkills",
+              "description": "Answered with window.smuiSkills(SkillTrees)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "formId"
+          ],
+          "properties": {
+            "type": {
+              "const": "unlockPerk",
+              "description": "Take the next rank of a perk (formId: its first rank)."
+            },
+            "formId": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tab"
+          ],
+          "properties": {
+            "type": {
+              "const": "tab",
+              "description": "The tab the page shows; on Map the plugin opens the game's map under the page."
+            },
+            "tab": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "listMap",
+              "description": "Ask for the Map tab's panels (answered with window.smuiMap)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "attribute"
+          ],
+          "properties": {
+            "type": {
+              "const": "levelUp",
+              "description": "Take the waiting level-up, raising this attribute."
+            },
+            "attribute": {
+              "enum": [
+                "health",
+                "magicka",
+                "stamina"
+              ]
             }
           }
         }
@@ -1088,6 +1267,362 @@
           }
         }
       }
+    },
+    "Spell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "school",
+        "tier",
+        "line",
+        "order",
+        "known",
+        "cost",
+        "minimumSkill",
+        "tome",
+        "cast",
+        "hand",
+        "twoHanded",
+        "favorite",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "school": {
+          "enum": [
+            "alteration",
+            "conjuration",
+            "destruction",
+            "illusion",
+            "restoration"
+          ]
+        },
+        "tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "line": {
+          "type": "string"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "minimumSkill": {
+          "type": "integer"
+        },
+        "tome": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cast": {
+          "type": "string"
+        },
+        "hand": {
+          "enum": [
+            "left",
+            "right",
+            "both",
+            null
+          ]
+        },
+        "twoHanded": {
+          "type": "boolean"
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "Power": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "lesser",
+        "equipped",
+        "favorite",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "lesser": {
+          "type": "boolean"
+        },
+        "equipped": {
+          "type": "boolean"
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "Shout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "equipped",
+        "favorite",
+        "words",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "equipped": {
+          "type": "boolean"
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "word",
+              "translation",
+              "known",
+              "unlocked",
+              "cooldown"
+            ],
+            "properties": {
+              "word": {
+                "type": "string"
+              },
+              "translation": {
+                "type": "string"
+              },
+              "known": {
+                "type": "boolean"
+              },
+              "unlocked": {
+                "type": "boolean"
+              },
+              "cooldown": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "Spellbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "skills",
+        "spells",
+        "powers",
+        "shouts"
+      ],
+      "properties": {
+        "skills": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alteration",
+            "conjuration",
+            "destruction",
+            "illusion",
+            "restoration"
+          ],
+          "properties": {
+            "alteration": {
+              "type": "integer"
+            },
+            "conjuration": {
+              "type": "integer"
+            },
+            "destruction": {
+              "type": "integer"
+            },
+            "illusion": {
+              "type": "integer"
+            },
+            "restoration": {
+              "type": "integer"
+            }
+          }
+        },
+        "spells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Spell"
+          }
+        },
+        "powers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Power"
+          }
+        },
+        "shouts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Shout"
+          }
+        }
+      },
+      "description": "The plugin's answer to listMagic."
+    },
+    "Perk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "x",
+        "y",
+        "ranks",
+        "rank",
+        "requires",
+        "available",
+        "root",
+        "description",
+        "links"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "ranks": {
+          "type": "integer"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "requires": {
+          "type": "integer"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "root": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "SkillTree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "tree",
+        "level",
+        "ranksTaken",
+        "ranksTotal",
+        "perks"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tree": {
+          "enum": [
+            "warrior",
+            "mage",
+            "thief"
+          ]
+        },
+        "level": {
+          "type": "integer"
+        },
+        "progress": {
+          "type": "number"
+        },
+        "ranksTaken": {
+          "type": "integer"
+        },
+        "ranksTotal": {
+          "type": "integer"
+        },
+        "perks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Perk"
+          }
+        }
+      }
+    },
+    "SkillTrees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "perkPoints",
+        "skills"
+      ],
+      "properties": {
+        "perkPoints": {
+          "type": "integer"
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkillTree"
+          }
+        }
+      },
+      "description": "The plugin's answer to listSkills."
     }
   }
 }

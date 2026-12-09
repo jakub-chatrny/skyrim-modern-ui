@@ -10,7 +10,11 @@
 #include "Outfits.h"
 #include "Thumbnails.h"
 #include "PrismaUI_API.h"
+#include "LevelUp.h"
+#include "Magic.h"
+#include "Map.h"
 #include "Quests.h"
+#include "Skills.h"
 #include "Snapshot.h"
 
 namespace
@@ -123,6 +127,42 @@ namespace
 		prisma->Invoke(view, script.c_str());
 	}
 
+	void Send(const char* a_function, const nlohmann::json& a_payload)
+	{
+		const auto payload = nlohmann::json(a_payload.dump()).dump();
+		const auto script = std::format("window.{0} && window.{0}({1})", a_function, payload);
+		prisma->Invoke(view, script.c_str());
+	}
+
+	// The Map tab: the game's own MapMenu, open under the page. The page says
+	// which tab it shows ("tab" command); while it is the Map, our camera stage
+	// is off and the page is unfocused, so the map gets the mouse and its keys.
+	bool onMapTab = false;
+	bool closingMap = false;    // we asked the game's map to close
+	bool mapRequested = false;  // asked to open, not seen open yet
+	std::chrono::steady_clock::time_point mapRequestedAt{};
+	std::chrono::steady_clock::time_point lastSelectionCheck{};
+	std::string                           lastSelected;
+
+	// state: "opening", "open" or "unavailable" (the game would not open its map here).
+	void PushMap(std::string_view a_state)
+	{
+		auto json = Map::Build();
+		json["state"] = a_state;
+		Send("smuiMap", json);
+	}
+
+	void HideGameMap()
+	{
+		if (Map::IsOpen()) {
+			closingMap = true;
+			if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
+				queue->AddMessage(RE::MapMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+			}
+		}
+		mapRequested = false;
+	}
+
 	// Our own open/closed state. Prisma applies Show/Focus/Unfocus/Hide asynchronously, so
 	// asking it (HasFocus) right after a call returns stale answers.
 	bool isOpen = false;
@@ -130,16 +170,58 @@ namespace
 	// Frames since the screen opened, for the slow-frame log below.
 	int framesSinceOpen = 0;
 
+	// Our camera stage, with the page focused (it takes the mouse and pauses the game).
+	void EnterStage()
+	{
+		const auto stage = CameraStage::LoadConfig();
+		CameraStage::Enter(stage);
+		if (!prisma->Focus(view, stage.pauseGame)) {
+			logger::warn("Prisma UI refused focus");
+		}
+	}
+
+	void OpenMap()
+	{
+		logger::info("Map tab: opening the game's map");
+		Thumbnails::SetPreview(0, 0.0f, 0.0f, 0.0f, 0.0f);
+		CameraStage::Leave();
+		prisma->Unfocus(view);
+		closingMap = false;
+		if (!Map::IsOpen()) {
+			if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
+				queue->AddMessage(RE::MapMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kShow, nullptr);
+			}
+		}
+		mapRequested = true;
+		mapRequestedAt = std::chrono::steady_clock::now();
+		lastSelected.clear();
+		PushMap(Map::IsOpen() ? "open" : "opening");
+	}
+
+	// Leaving the Map tab for another one: the stage comes back once the
+	// game's map has closed (MapSink).
+	void LeaveMap()
+	{
+		logger::info("Map tab left");
+		if (Map::IsOpen()) {
+			HideGameMap();
+		} else {
+			mapRequested = false;
+			EnterStage();
+		}
+	}
+
 	void Open()
 	{
 		logger::info("Open");
 		isOpen = true;
 		framesSinceOpen = 0;
 		const auto stage = CameraStage::LoadConfig();
-		CameraStage::Enter(stage);
 		prisma->Show(view);
-		if (!prisma->Focus(view, stage.pauseGame)) {
-			logger::warn("Prisma UI refused focus");
+		if (onMapTab) {
+			OpenMap();
+		} else {
+			EnterStage();
 		}
 		// Ask for pictures of everything that could be equipped, so the popups
 		// have them ready. Only items without one are actually queued, and only
@@ -157,6 +239,9 @@ namespace
 	{
 		logger::info("Close");
 		isOpen = false;
+		if (onMapTab) {
+			HideGameMap();
+		}
 		Thumbnails::SetPreview(0, 0.0f, 0.0f, 0.0f, 0.0f);
 		prisma->Unfocus(view);
 		prisma->Hide(view);
@@ -304,6 +389,25 @@ namespace
 				CameraStage::TurnCharacter(command.value("degrees", 0.0f) * std::numbers::pi_v<float> / 180.0f);
 			} else if (type == "turn") {
 				Thumbnails::TurnPreview(command.value("degrees", 0.0f));
+			} else if (type == "listMagic" || type == "listSkills") {
+				const bool magic = type == "listMagic";
+				const auto payload = nlohmann::json((magic ? Magic::Build() : Skills::Build()).dump()).dump();
+				const auto script = std::string(magic ? "window.smuiMagic && window.smuiMagic(" : "window.smuiSkills && window.smuiSkills(") + payload + ")";
+				prisma->Invoke(view, script.c_str());
+			} else if (type == "equipMagic" || type == "favoriteMagic" || type == "unlockPerk") {
+				const auto id = command.value("formId", "");
+				RE::FormID formID = 0;
+				std::from_chars(id.data() + (id.starts_with("0x") ? 2 : 0), id.data() + id.size(), formID, 16);
+				const bool done = type == "equipMagic"    ? Magic::Equip(formID, command.value("where", "right")) :
+				                  type == "favoriteMagic" ? Magic::ToggleFavorite(formID) :
+				                                            Skills::Unlock(formID);
+				if (done) {
+					SKSE::GetTaskInterface()->AddTask([]() {
+						if (isOpen) {
+							PushSnapshot();
+						}
+					});
+				}
 			} else if (type == "listQuests") {
 				const auto payload = nlohmann::json(Quests::Build().dump()).dump();
 				const auto script = "window.smuiQuests && window.smuiQuests(" + payload + ")";
@@ -323,6 +427,19 @@ namespace
 						queue->AddMessage(RE::MapMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kShow, nullptr);
 					}
 				}
+			} else if (type == "tab") {
+				const bool map = command.value("tab", "") == "Map";
+				if (map != onMapTab) {
+					onMapTab = map;
+					if (isOpen) {
+						map ? OpenMap() : LeaveMap();
+					}
+				}
+			} else if (type == "listMap") {
+				PushMap(Map::IsOpen() ? "open" : mapRequested ? "opening" : "unavailable");
+			} else if (type == "levelUp") {
+				LevelUp::Apply(command.value("attribute", ""));
+				PushSnapshot();  // the page waits for an answer either way
 			} else if (type == "listInventory") {
 				const auto payload = nlohmann::json(Snapshot::BuildInventory().dump()).dump();
 				const auto script = "window.smuiInventory && window.smuiInventory(" + payload + ")";
@@ -364,6 +481,32 @@ namespace
 		std::atomic<bool> _pending = false;
 	};
 
+	// The game's map closing. When we closed it (another tab), the stage comes
+	// back; when the game did (Esc, fast travel, its own Tab), the screen closes
+	// with it.
+	class MapSink : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+	{
+	public:
+		RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
+		{
+			if (a_event && !a_event->opening && a_event->menuName == RE::MapMenu::MENU_NAME) {
+				SKSE::GetTaskInterface()->AddTask([]() {
+					if (closingMap) {
+						closingMap = false;
+						if (isOpen && !onMapTab) {
+							EnterStage();
+						}
+					} else if (isOpen && onMapTab) {
+						logger::info("Map tab: the game closed its map; closing the screen");
+						lastToggle = std::chrono::steady_clock::now();  // the same key press must not reopen it
+						Close();
+					}
+				});
+			}
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+
 	class HotkeySink : public RE::BSTEventSink<RE::InputEvent*>
 	{
 	public:
@@ -388,6 +531,10 @@ namespace
 				Thumbnails::Tick([]() { PushSnapshot(); });
 			} else {
 				Thumbnails::AbortTick();
+			}
+
+			if (isOpen && onMapTab) {
+				TickMap();
 			}
 
 			if (!a_events) {
@@ -416,6 +563,36 @@ namespace
 		}
 
 	private:
+		// While the Map tab shows: tell the page when the game's map has
+		// opened (or would not), and which marker it has selected.
+		static void TickMap()
+		{
+			const auto now = std::chrono::steady_clock::now();
+			const bool open = Map::IsOpen();
+			if (mapRequested && open) {
+				mapRequested = false;
+				logger::info("Map tab: the game's map is open");
+				PushMap("open");
+			} else if (mapRequested && now - mapRequestedAt > 1500ms) {
+				mapRequested = false;
+				logger::info("Map tab: the game did not open its map here");
+				PushMap("unavailable");
+				EnterStage();
+			}
+			if (open) {
+				Map::HideGameBar();
+			}
+			if (open && now - lastSelectionCheck > 100ms) {
+				lastSelectionCheck = now;
+				const auto selected = Map::Selected();
+				auto       text = selected.dump();
+				if (text != lastSelected) {
+					lastSelected = std::move(text);
+					Send("smuiMapSelected", selected);
+				}
+			}
+		}
+
 		// Prisma UI does not pass the keyboard on to the page, so the screen's
 		// keys are read here and handed over as window.smuiKey(name), once per
 		// press. Names match what the page's keydown handler uses.
@@ -518,6 +695,9 @@ void CharacterMenu::Install()
 
 	static HotkeySink sink;
 	RE::BSInputDeviceManager::GetSingleton()->AddEventSink(&sink);
+
+	static MapSink mapSink;
+	RE::UI::GetSingleton()->AddEventSink<RE::MenuOpenCloseEvent>(&mapSink);
 
 	static EquipSink equipSink;
 	RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink<RE::TESEquipEvent>(&equipSink);

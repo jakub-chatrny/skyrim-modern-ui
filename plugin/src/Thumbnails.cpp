@@ -597,9 +597,10 @@ namespace
 		return true;
 	}
 
-	// Paints the preview box in the page's background colour (#070B10), so
-	// the box does not show whatever the frame had there. Values are sRGB;
-	// an sRGB render target takes linear ones.
+	// Paints the preview box in the colour of the page around it, so the box
+	// does not show whatever the frame had there: the v3 detail panel,
+	// rgba(10, 22, 32, 0.6) over the page's #070B10, comes to #09121A.
+	// Values are sRGB; an sRGB render target takes linear ones.
 	void ClearPreviewBox(const PreviewRect& a_box)
 	{
 		auto* renderer = RE::BSGraphics::Renderer::GetSingleton();
@@ -619,7 +620,7 @@ namespace
 		const auto channel = [&](float a_srgb) {
 			return srgb ? (a_srgb <= 0.04045f ? a_srgb / 12.92f : std::pow((a_srgb + 0.055f) / 1.055f, 2.4f)) : a_srgb;
 		};
-		const FLOAT colour[4]{ channel(7.0f / 255.0f), channel(11.0f / 255.0f), channel(16.0f / 255.0f), 1.0f };
+		const FLOAT colour[4]{ channel(9.0f / 255.0f), channel(18.0f / 255.0f), channel(26.0f / 255.0f), 1.0f };
 
 		// The frame may be larger than the screen size the UI works in.
 		ID3D11Resource* resource = nullptr;
