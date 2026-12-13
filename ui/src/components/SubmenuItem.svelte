@@ -10,6 +10,8 @@
     active = false,
     onclick,
     icon,
+    editing = false,
+    placeholder = '',
   }: {
     label: string
     count?: number | string
@@ -17,12 +19,19 @@
     onclick?: () => void
     /** Drawn 22 px; the colour to use is passed in. */
     icon?: Snippet<[string]>
+    /** Being renamed: a caret after the label, the placeholder while it is empty. */
+    editing?: boolean
+    placeholder?: string
   } = $props()
 </script>
 
 <button class="item" class:active {onclick}>
   {#if icon}<span class="icon">{@render icon(active ? '#e4f3fa' : '#8fa9b8')}</span>{/if}
-  <span class="label">{label}</span>
+  {#if editing}
+    <span class="label editing" class:empty={!label}>{label || placeholder}</span><span class="caret"></span>
+  {:else}
+    <span class="label">{label}</span>
+  {/if}
   {#if count !== undefined}<span class="count">{count}</span>{/if}
 </button>
 
@@ -50,6 +59,19 @@
     line-height: normal;
     white-space: nowrap;
     color: var(--text-dim);
+  }
+  /* Renaming: a still caret (no blinking: the page must not change every frame). */
+  .label.editing {
+    color: var(--text-primary);
+  }
+  .label.empty {
+    color: var(--text-faint);
+  }
+  .item > .caret {
+    width: 2px;
+    height: 26px;
+    margin-left: 2px;
+    background: var(--gold);
   }
   .count {
     font-family: var(--font-medium);

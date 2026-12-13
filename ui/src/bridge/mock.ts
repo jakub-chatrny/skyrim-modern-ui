@@ -379,6 +379,13 @@ export function createMockGame(fixture: Snapshot, { onSnapshot, onItems, onInven
           pushInventory()
           break
         }
+        case 'renameOutfit':
+          state.outfits.names ??= ['', '', '', '']
+          state.outfits.names[command.index] = command.name
+          setTimeout(push, 30)
+          break
+        case 'textEntry':
+          break
         case 'tab':
         case 'listMap':
           if (command.type === 'listMap' || command.tab === 'Map') {

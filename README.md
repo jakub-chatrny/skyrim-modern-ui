@@ -58,6 +58,7 @@ Character tab:
 | 1 – 4 | Outfit 1 to 4 |
 | X | Take off the selected tile's item |
 | Drag on the character, Z / C | Turn the character |
+| T | Rename the active outfit (up to 16 characters; Enter saves, Esc cancels). Names belong to the character, in every save |
 
 Quests tab:
 
@@ -90,7 +91,8 @@ A waiting level-up shows as a gold "Level up" in the top bar and opens over the 
 keys choose Health, Magicka or Stamina, Enter raises it (+10, Stamina also +5 carry weight, and a perk point),
 Q / E leave it for later.
 
-Map tab: the map is the game's own, and takes the mouse and its own keys (scroll to zoom, click to fast
+Map tab: the map is the game's own, and takes the mouse and its own keys (its find-player key moves from E to C
+while the tab is open, as Q / E switch tabs; scroll to zoom, click to fast
 travel, its marker and local map keys, shown in the footer). Q / E and Tab still work. The place under the
 cursor shows in the panel on the right.
 
@@ -157,8 +159,9 @@ Where to find things:
 
 ### Where the build departs from the file
 
-- **Fonts.** The design uses Futura (Bold, Md BT, BdCn BT), which is commercial and not bundled. Jost and
-  Barlow Condensed stand in; the real fonts are used if they are installed. Alegreya and Inter are bundled.
+- **Fonts.** Only bundled open-licence fonts: Jost for interface text, Barlow Condensed for condensed labels
+  and numbers, Alegreya for reading text, Inter for small labels. Earlier designs used Futura, which is
+  commercial; the Figma v3 screens use the same free fonts as the build.
 - **Background.** The file's background is a very dark blue (#070b10); in game the background is the black
   behind the character.
 - **Close hint.** The file says "esc Close"; the screen closes with its own key (Tab by default), so the hint names that key.

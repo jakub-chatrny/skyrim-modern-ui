@@ -855,6 +855,46 @@
               ]
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "on"
+          ],
+          "properties": {
+            "type": {
+              "const": "textEntry",
+              "description": "A text field opened or closed: while on, the plugin sends typed characters (window.smuiText)."
+            },
+            "on": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "index",
+            "name"
+          ],
+          "properties": {
+            "type": {
+              "const": "renameOutfit",
+              "description": "Name an outfit (up to 16 characters; empty gives back \"Outfit N\")."
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "name": {
+              "type": "string"
+            }
+          }
         }
       ]
     },
@@ -886,6 +926,16 @@
           "type": "integer",
           "minimum": 0,
           "description": "Items the last switch wanted but the player no longer had."
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "The player's names for the outfits, per character; empty for \"Outfit N\". Older plugins do not send it."
         }
       }
     },

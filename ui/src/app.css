@@ -10,14 +10,14 @@
    the game's frame waits for it, so a page that changes every frame drags the
    game's frame rate down with it. A static page costs nothing. */
 :root {
-  /* The design uses Futura (Futura-Bold, Futura Md BT, Futura BdCn BT), which
-     cannot be bundled. If those fonts are installed they are used; otherwise
-     the bundled open-licence stand-ins are (Jost, Barlow Condensed). Alegreya
-     and Inter are open-licence and bundled as they are. */
-  --font-display: 'Futura Windows', 'Futura', 'Jost', sans-serif;
-  --font-medium: 'Futura Md BT', 'Futura', 'Jost', sans-serif;
-  --font-condensed: 'Futura BdCn BT', 'Futura Condensed', 'Barlow Condensed', sans-serif;
-  --font-condensed-medium: 'Futura MdCn BT', 'Futura Condensed', 'Barlow Condensed', sans-serif;
+  /* Only bundled, open-licence fonts (Jost, Barlow Condensed, Alegreya,
+     Inter), so every player sees the same page. Futura, which the first
+     designs used, is commercial and not even tried: an installed copy would
+     make the page look different from what players get. */
+  --font-display: 'Jost', sans-serif;
+  --font-medium: 'Jost', sans-serif;
+  --font-condensed: 'Barlow Condensed', sans-serif;
+  --font-condensed-medium: 'Barlow Condensed', sans-serif;
   --font-number: 'Alegreya', serif;
   --font-label: 'Inter', sans-serif;
 

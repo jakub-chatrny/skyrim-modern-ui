@@ -166,6 +166,43 @@ namespace
 	// Our own open/closed state. Prisma applies Show/Focus/Unfocus/Hide asynchronously, so
 	// asking it (HasFocus) right after a call returns stale answers.
 	bool isOpen = false;
+	// While the page has a text field open (naming an outfit): keys go to it as
+	// typed characters instead of as the screen's keys.
+	bool textEntry = false;
+
+	// The character a key types on the player's keyboard layout, as UTF-8;
+	// empty for keys that type nothing. a_scan is a DirectInput scan code.
+	std::string TypedText(std::uint32_t a_scan, bool a_shift, bool a_altGr)
+	{
+		const HWND window = ::GetForegroundWindow();
+		const HKL  layout = ::GetKeyboardLayout(window ? ::GetWindowThreadProcessId(window, nullptr) : 0);
+		UINT       scan = a_scan & 0x7F;
+		if (a_scan & 0x80) {
+			scan |= 0xE000;  // extended key
+		}
+		const UINT vk = ::MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK_EX, layout);
+		if (vk == 0) {
+			return {};
+		}
+		BYTE keys[256]{};
+		if (a_shift) {
+			keys[VK_SHIFT] = keys[VK_LSHIFT] = 0x80;
+		}
+		if (a_altGr) {
+			keys[VK_CONTROL] = keys[VK_LCONTROL] = keys[VK_MENU] = keys[VK_RMENU] = 0x80;
+		}
+		if (::GetKeyState(VK_CAPITAL) & 1) {
+			keys[VK_CAPITAL] = 0x01;
+		}
+		wchar_t    typed[8]{};
+		const int  count = ::ToUnicodeEx(vk, scan, keys, typed, 8, 0x4 /* leave the keyboard state alone */, layout);
+		if (count <= 0 || typed[0] < 0x20 || typed[0] == 0x7F) {
+			return {};  // nothing, a dead key (accents typed in two steps are not supported), or a control character
+		}
+		char      utf8[32]{};
+		const int size = ::WideCharToMultiByte(CP_UTF8, 0, typed, count, utf8, sizeof(utf8), nullptr, nullptr);
+		return size > 0 ? std::string(utf8, static_cast<std::size_t>(size)) : std::string();
+	}
 	std::chrono::steady_clock::time_point lastToggle{};
 	// Frames since the screen opened, for the slow-frame log below.
 	int framesSinceOpen = 0;
@@ -187,6 +224,7 @@ namespace
 		CameraStage::Leave();
 		prisma->Unfocus(view);
 		closingMap = false;
+		Map::FreeTabKeys(true);  // before PushMap: the footer names the keys
 		if (!Map::IsOpen()) {
 			if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
 				queue->AddMessage(RE::MapMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kShow, nullptr);
@@ -207,6 +245,7 @@ namespace
 			HideGameMap();
 		} else {
 			mapRequested = false;
+			Map::FreeTabKeys(false);
 			EnterStage();
 		}
 	}
@@ -239,8 +278,15 @@ namespace
 	{
 		logger::info("Close");
 		isOpen = false;
+		if (textEntry) {
+			textEntry = false;
+			Send("smuiText", { { "key", "escape" } });  // the page drops the half-typed name
+		}
 		if (onMapTab) {
 			HideGameMap();
+			if (!Map::IsOpen()) {
+				Map::FreeTabKeys(false);
+			}
 		}
 		Thumbnails::SetPreview(0, 0.0f, 0.0f, 0.0f, 0.0f);
 		prisma->Unfocus(view);
@@ -435,6 +481,15 @@ namespace
 						map ? OpenMap() : LeaveMap();
 					}
 				}
+			} else if (type == "textEntry") {
+				textEntry = command.value("on", false);
+				logger::info("Text entry {}", textEntry ? "on" : "off");
+			} else if (type == "renameOutfit") {
+				const auto index = command.value("index", -1);
+				if (index >= 0) {
+					Outfits::Rename(static_cast<std::size_t>(index), command.value("name", ""));
+				}
+				PushSnapshot();
 			} else if (type == "listMap") {
 				PushMap(Map::IsOpen() ? "open" : mapRequested ? "opening" : "unavailable");
 			} else if (type == "levelUp") {
@@ -491,6 +546,7 @@ namespace
 		{
 			if (a_event && !a_event->opening && a_event->menuName == RE::MapMenu::MENU_NAME) {
 				SKSE::GetTaskInterface()->AddTask([]() {
+					Map::FreeTabKeys(false);
 					if (closingMap) {
 						closingMap = false;
 						if (isOpen && !onMapTab) {
@@ -576,6 +632,7 @@ namespace
 			} else if (mapRequested && now - mapRequestedAt > 1500ms) {
 				mapRequested = false;
 				logger::info("Map tab: the game did not open its map here");
+				Map::FreeTabKeys(false);
 				PushMap("unavailable");
 				EnterStage();
 			}
@@ -608,6 +665,10 @@ namespace
 			if (!fresh || !isOpen || !prisma) {
 				return;
 			}
+			if (textEntry) {
+				ForwardText(code);
+				return;
+			}
 
 			const char* name = nullptr;
 			switch (code) {  // DirectInput scan codes
@@ -638,6 +699,30 @@ namespace
 			}
 			const auto script = std::format("window.smuiKey && window.smuiKey('{}')", name);
 			prisma->Invoke(view, script.c_str());
+		}
+
+		// Text entry: Backspace, Enter and Esc by name, everything else as the
+		// character it types. Shift and AltGr are read from the keys held.
+		void ForwardText(std::uint32_t a_code)
+		{
+			switch (a_code) {  // DirectInput scan codes
+			case 0x0E: Send("smuiText", { { "key", "backspace" } }); return;
+			case 0x1C:
+			case 0x9C: Send("smuiText", { { "key", "enter" } }); return;
+			case 0x01: Send("smuiText", { { "key", "escape" } }); return;
+			case 0x2A:
+			case 0x36:
+			case 0x1D:
+			case 0x9D:
+			case 0x38:
+			case 0xB8: return;  // Shift, Ctrl, Alt on their own
+			default: break;
+			}
+			const bool shift = _held[0x2A] || _held[0x36];
+			const bool altGr = _held[0xB8];
+			if (auto text = TypedText(a_code, shift, altGr); !text.empty()) {
+				Send("smuiText", { { "text", std::move(text) } });
+			}
 		}
 
 		bool _keyHeld = false;

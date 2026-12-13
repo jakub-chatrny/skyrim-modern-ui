@@ -18,4 +18,10 @@ namespace Map
 	// Hides the map's own bottom bar (its key hints and the date), which our
 	// footer replaces. Cheap; called often, since the map may show it again.
 	void HideGameBar();
+
+	// While the Map tab shows the game's map, Q and E switch tabs. Whatever the
+	// map has on those keys (E: "PlayerPosition", find the player) moves to a
+	// free key for that time (C first), in the map's key map in memory, and
+	// moves back with a_free false. Safe to repeat.
+	void FreeTabKeys(bool a_free);
 }

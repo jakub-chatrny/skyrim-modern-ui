@@ -62,6 +62,8 @@ export interface Outfits {
   defined: boolean[]
   /** Items the last switch wanted but the player no longer had. */
   missing: number
+  /** The player's names for the outfits, per character; empty for "Outfit N". Older plugins do not send it. */
+  names?: string[]
 }
 
 export interface Skill {
@@ -387,6 +389,10 @@ export type Command =
   /** The tab the page shows; on Map the plugin opens the game's map under the page. */
   | { type: 'tab'; tab: string }
   | { type: 'listMap' }
+  /** A text field opened or closed: while on, the plugin sends typed characters (window.smuiText). */
+  | { type: 'textEntry'; on: boolean }
+  /** Name an outfit (up to 16 characters; empty gives back "Outfit N"). */
+  | { type: 'renameOutfit'; index: number; name: string }
   /** Take the waiting level-up, raising this attribute. */
   | { type: 'levelUp'; attribute: Attribute }
   | { type: 'listMagic' }

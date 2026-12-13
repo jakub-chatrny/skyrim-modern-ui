@@ -286,6 +286,61 @@ void Map::HideGameBar()
 	}
 }
 
+void Map::FreeTabKeys(bool a_free)
+{
+	// DirectInput scan codes.
+	constexpr std::uint16_t KEY_Q = 0x10;
+	constexpr std::uint16_t KEY_E = 0x12;
+	constexpr std::uint16_t SPARES[] = { 0x2E /* C */, 0x21 /* F */, 0x22 /* G */, 0x23 /* H */, 0x2F /* V */, 0x30 /* B */ };
+
+	// Each moved binding: its event and the key it had.
+	static std::vector<std::pair<RE::BSFixedString, std::uint16_t>> moved;
+
+	auto* controls = RE::ControlMap::GetSingleton();
+	auto* map = controls ? controls->controlMap[RE::ControlMap::InputContextID::kMap] : nullptr;
+	if (!map) {
+		return;
+	}
+	auto& mappings = map->deviceMappings[RE::INPUT_DEVICE::kKeyboard];
+	const auto taken = [&](std::uint16_t a_key) {
+		return std::ranges::any_of(mappings, [&](const auto& a_mapping) { return a_mapping.inputKey == a_key; });
+	};
+
+	bool changed = false;
+	if (a_free && moved.empty()) {
+		for (auto& mapping : mappings) {
+			if (mapping.inputKey != KEY_Q && mapping.inputKey != KEY_E) {
+				continue;
+			}
+			const auto spare = std::ranges::find_if(SPARES, [&](std::uint16_t a_key) { return !taken(a_key); });
+			if (spare == std::end(SPARES)) {
+				logger::warn("Map keys: no free key for \"{}\"; it stays on {:#x}", mapping.eventID.c_str(), mapping.inputKey);
+				continue;
+			}
+			moved.emplace_back(mapping.eventID, mapping.inputKey);
+			logger::info("Map keys: \"{}\" moved from {:#x} to {:#x} while the Map tab is open", mapping.eventID.c_str(), mapping.inputKey, *spare);
+			mapping.inputKey = *spare;
+			changed = true;
+		}
+	} else if (!a_free && !moved.empty()) {
+		for (const auto& [event, key] : moved) {
+			for (auto& mapping : mappings) {
+				if (mapping.eventID == event && mapping.inputKey != key && std::ranges::find(SPARES, mapping.inputKey) != std::end(SPARES)) {
+					mapping.inputKey = key;
+					changed = true;
+					break;
+				}
+			}
+		}
+		moved.clear();
+		logger::info("Map keys: put back");
+	}
+	// The game finds a key's event by binary search in a list sorted by key.
+	if (changed) {
+		std::stable_sort(mappings.begin(), mappings.end(), [](const auto& a_lhs, const auto& a_rhs) { return a_lhs.inputKey < a_rhs.inputKey; });
+	}
+}
+
 bool Map::IsOpen()
 {
 	auto* ui = RE::UI::GetSingleton();

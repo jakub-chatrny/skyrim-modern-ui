@@ -48,8 +48,24 @@ declare global {
   }
 }
 
-// Set by the first real keydown; from then on the plugin's copies are ignored.
-let domKeys = false
+// A key press can reach the page twice: as a real keydown, and as the
+// plugin's copy (window.smuiKey). In game Prisma UI usually passes no keys to
+// the page, but with the game's gamepad mode on it passes some. So a press
+// counts once: a key is dropped when the other source gave the same key just
+// before. (Earlier the first real keydown switched the plugin's copies off for
+// good, which left the screen deaf to the keyboard in gamepad mode.)
+type KeySource = 'page' | 'plugin'
+const SAME_PRESS_MS = 250
+const lastKey = new Map<string, { source: KeySource; at: number }>()
+let pageKeysLogged = false
+
+function firstOfPress(key: string, source: KeySource): boolean {
+  const now = Date.now()
+  const last = lastKey.get(key)
+  if (last && last.source !== source && now - last.at < SAME_PRESS_MS) return false
+  lastKey.set(key, { source, at: now })
+  return true
+}
 
 const KEY_CODES: Record<number, string> = {
   13: 'enter',
@@ -143,15 +159,22 @@ export function attachNavigation(root: HTMLElement, options: NavigationOptions =
   }
 
   const onKeydown = (event: KeyboardEvent) => {
-    domKeys = true
-    if (handleKey(keyName(event))) event.preventDefault()
+    const key = keyName(event)
+    if (!pageKeysLogged && window.smuiCommand) {
+      pageKeysLogged = true
+      console.log(`[ui] the page gets key events itself (first: ${key})`)
+    }
+    // A held key repeats here only; the plugin sends one copy per press.
+    if (!event.repeat && !firstOfPress(key, 'page')) {
+      event.preventDefault()
+      return
+    }
+    if (handleKey(key)) event.preventDefault()
   }
 
-  // In game Prisma UI does not pass the keyboard to the page; the plugin reads
-  // the keys itself and calls this. Ignored once real key events have been seen,
-  // so a key never counts twice.
+  // In game the plugin reads the keys itself and calls this (see firstOfPress).
   const onPluginKey = (key: string) => {
-    if (!domKeys) handleKey(key)
+    if (firstOfPress(key, 'plugin')) handleKey(key)
   }
 
   const onMouseover = (event: MouseEvent) => {

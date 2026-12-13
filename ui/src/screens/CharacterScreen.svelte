@@ -24,6 +24,7 @@
   import TopBar, { type MainTab, nextTab } from '../components/TopBar.svelte'
   import { itemIcon } from '../lib/icons'
   import { attachNavigation } from '../lib/navigation'
+  import { limitText, startTextEntry, type TextInput } from '../lib/textEntry'
 
   let {
     snapshot,
@@ -195,6 +196,7 @@
             s: () => stepTile(1),
             z: () => turnCharacter(-30),
             c: () => turnCharacter(30),
+            t: () => startRename(),
 
             '1': () => onOutfit(0),
             '2': () => onOutfit(1),
@@ -244,6 +246,36 @@
     return true
   }
 
+  // T names the active outfit. The name belongs to the character (the plugin
+  // keeps it per character ID); empty gives back "Outfit N".
+  const NAME_LENGTH = 16
+  const outfitName = (index: number) => snapshot.outfits.names?.[index] || `Outfit ${index + 1}`
+  let renamingIndex = $state<number | null>(null)
+  let nameText = $state('')
+  function startRename(): boolean {
+    if (picker || renamingIndex !== null) return false
+    renamingIndex = snapshot.outfits.active
+    nameText = snapshot.outfits.names?.[renamingIndex] ?? ''
+    return true
+  }
+  function onNameInput(input: TextInput) {
+    if (renamingIndex === null) return
+    if ('text' in input) {
+      nameText = limitText(nameText + input.text, NAME_LENGTH)
+    } else if (input.key === 'backspace') {
+      nameText = Array.from(nameText).slice(0, -1).join('')
+    } else if (input.key === 'enter') {
+      bridge.send({ type: 'renameOutfit', index: renamingIndex, name: nameText.trim() })
+      renamingIndex = null
+    } else {
+      renamingIndex = null
+    }
+  }
+  $effect(() => {
+    if (renamingIndex === null) return
+    return startTextEntry(bridge, onNameInput)
+  })
+
   function stepOutfit(step: -1 | 1) {
     const count = snapshot.outfits.defined.length
     onOutfit((snapshot.outfits.active + step + count) % count)
@@ -288,14 +320,20 @@
       active="Character"
       {ontab}
       statusLine={[
-        { text: `Outfit ${snapshot.outfits.active + 1}` },
+        { text: outfitName(snapshot.outfits.active) },
         { text: `Armor ${Math.round(snapshot.resistances.armor)}`, tone: 'primary' },
       ]}
     >
       {#snippet submenu()}
         <Hotkey key="A" />
         {#each snapshot.outfits.defined as _, index}
-          <SubmenuItem label="Outfit {index + 1}" active={index === snapshot.outfits.active} onclick={() => onOutfit(index)} />
+          <SubmenuItem
+            label={renamingIndex === index ? nameText : outfitName(index)}
+            editing={renamingIndex === index}
+            placeholder="Outfit {index + 1}"
+            active={index === snapshot.outfits.active}
+            onclick={() => renamingIndex === null && onOutfit(index)}
+          />
         {/each}
         <Hotkey key="D" />
         {#if snapshot.outfits.missing > 0}
@@ -307,6 +345,19 @@
     </TopBar>
 
     <main>
+      <!-- The page's own background, as on the Inventory tab: everything is
+           #070b10 except the arch's opening, where the game-rendered
+           character shows through. Without it the panels sat over the game's
+           picture, whose shade changes with the studio lights and weather.
+           The opening is measured from arch.png (its clear pixels), in the
+           arch's own coordinates; the ornament covers the edge. -->
+      <svg class="shade" width="1094" height="1212" aria-hidden="true">
+        <path
+          fill="#070b10"
+          fill-rule="evenodd"
+          d="M-6000 -6000H7094V7212H-6000Z M556 48 L574 60 L627 100 L722 150 L772 200 L824 300 L827 400 L827 1212 L273 1212 L273 400 L278 300 L335 200 L383 150 L479 100 L538 60 Z"
+        />
+      </svg>
       <!-- The arch frames the character; its middle is clear, so the
            game-rendered character shows through. -->
       <img class="arch" alt="" src={arch} />
@@ -365,6 +416,10 @@
           {#if focusedItem?.enchantment}<p class="details-enchantment">{focusedItem.enchantment}</p>{/if}
         {/if}
       </div>
+      {#if renamingIndex !== null}
+        <Hotkey key="Enter" action="Save name" />
+        <Hotkey key="Esc" action="Cancel" />
+      {:else}
       <Hotkey key="Enter" action="Equip" />
       {#if focusedItem}
         <Hotkey key="X" action="Unequip" />
@@ -374,6 +429,8 @@
         {/if}
       {/if}
       <Hotkey key="Z C" action="Turn" />
+      <Hotkey key="T" action="Rename outfit" />
+      {/if}
       <Hotkey key={snapshot.toggleKey ?? 'F4'} action="Close" />
     </footer>
 
@@ -448,6 +505,14 @@
   }
   /* Design: 1095 x 1248 frame at x 666 of the main row, the drawing inset by
      about a pixel; it runs past the bottom of the row, behind the lower tiles. */
+  .shade {
+    position: absolute;
+    z-index: -1;
+    top: 1.6px;
+    left: 667px;
+    overflow: visible;
+    pointer-events: none;
+  }
   .arch {
     position: absolute;
     top: 1.6px;

@@ -1,5 +1,5 @@
 import { mount } from 'svelte'
-// Stand-ins for the design's Futura faces (see app.css).
+// The page's fonts, all bundled (see app.css).
 import '@fontsource/jost/400.css'
 import '@fontsource/jost/500.css'
 import '@fontsource/jost/500-italic.css'
